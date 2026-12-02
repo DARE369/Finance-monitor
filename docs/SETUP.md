@@ -7,21 +7,16 @@ Never paste database passwords or keys into chat, commits or issues. Put them on
 2. **Project Settings → Database → Connection string**. Copy two strings:
    - **Transaction pooler** (port 6543) → `DATABASE_URL`
    - **Direct / Session pooler** (port 5432) → `DIRECT_URL` (used only for migrations)
-3. Apply the schema (from your machine, once; repeat after each new migration):
+3. Apply the schema (only needed on a fresh/empty database; skip for the current project):
    ```bash
    cp .env.example .env      # fill in DATABASE_URL and DIRECT_URL
    pnpm install
    pnpm db:deploy            # runs prisma migrate deploy
    ```
    This creates all tables **and** the integrity rules (CHECK constraints, split-sum trigger, append-only audit log) from `prisma/migrations/20261202000000_init/migration.sql`.
-3a. **Already applied (2 Dec 2026):** the schema and hardening migrations were applied to the `Finance-monitor` Supabase project directly (Supabase migrations `init_finance_schema`, `enable_rls_all_tables`, `revoke_public_function_execute`). So **do not run `pnpm db:deploy` yet**. Instead, tell Prisma those two migrations are already in place (once, from your machine with `.env` filled in):
-   ```bash
-   pnpm exec prisma migrate resolve --applied 20261202000000_init
-   pnpm exec prisma migrate resolve --applied 20261202000001_security_hardening
-   ```
-   From then on, `pnpm db:deploy` applies only new migrations.
+3a. **Already applied (2 Dec 2026), nothing for you to run.** The schema and hardening migrations are in the `Finance-monitor` Supabase project and are recorded in Prisma's `_prisma_migrations` table, so Prisma treats them as done. Do not re-run them. New migrations are applied by Claude through the Supabase connector (kept in sync with `prisma/migrations/`), or by `pnpm db:deploy` if you ever run commands somewhere with the connection strings.
 4. **Security hardening in Supabase** — done in migration `20261202000001_security_hardening` (the app talks to Postgres directly through Prisma; it does not use Supabase's public REST API):
-   - Database → Tables: for every table, **enable Row Level Security** with no policies. That blocks the anon/public API completely while Prisma (which connects as the `postgres` role) is unaffected.
+   - Row Level Security is already on for every table, with no policies. That blocks the anon/public API while Prisma (which connects as the `postgres` role) is unaffected.
    - Settings → API: you may disable the Data API entirely.
    - Settings → Database: enforce SSL; enable backups (Pro: daily; consider PITR).
 
@@ -34,7 +29,7 @@ Never paste database passwords or keys into chat, commits or issues. Put them on
 
 Migrations are **not** run automatically on deploy (a bad migration should never ship silently). Run `pnpm db:deploy` yourself, or approve a CI step later.
 
-## 3. Local development
+## 3. Local development (optional; not needed for a cloud-only workflow)
 ```bash
 pnpm install
 cp .env.example .env
