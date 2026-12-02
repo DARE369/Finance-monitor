@@ -6,6 +6,8 @@
   --muted: #64748b;
   --card: #ffffff;
   --accent: #0f766e;
+  --line: #e2e8f0;
+  --bad: #b91c1c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -15,6 +17,8 @@
     --muted: #94a3b8;
     --card: #111a2e;
     --accent: #2dd4bf;
+    --line: #1e293b;
+    --bad: #f87171;
   }
 }
 
@@ -23,3 +27,10 @@ body {
   color: var(--fg);
   font-feature-settings: "tnum";
 }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 0.75rem; padding: 1rem; }
+.input { width: 100%; border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.5rem 0.65rem; background: var(--bg); color: var(--fg); }
+.btn { background: var(--accent); color: #fff; border-radius: 0.5rem; padding: 0.5rem 1rem; font-weight: 600; }
+.btn-quiet { border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; color: var(--muted); }
+.label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 0.25rem; }
+.err { border: 1px solid var(--bad); color: var(--bad); border-radius: 0.5rem; padding: 0.6rem 0.8rem; margin-bottom: 1rem; }

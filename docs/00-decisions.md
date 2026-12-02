@@ -37,3 +37,8 @@ Changing one later requires a new entry here (do not edit in place).
 | # | Decision | Rule |
 |---|---|---|
 | D24 | No sign-in / sign-up for now | The app runs as one built-in owner (`src/server/owner.ts`); no login screens, sessions or MFA. `users` keeps one auto-created row with an unusable password hash. `sessions` and `mfa_secrets` tables stay in the schema, unused. **Compensating control:** Vercel Deployment Protection (Vercel Authentication) must be enabled before real data is entered. Spec §10.1 (secure auth, MFA) is therefore **not met** until auth is added; Phase 6 security review must treat this as a release blocker for public exposure. All data access goes through `getOwner()` so real auth can replace it without changing features. |
+
+## Scope level (owner decision, 2 Dec 2026)
+| # | Decision | Rule |
+|---|---|---|
+| D25 | Personal-grade build | This is a personal tool, not a production service. **Kept:** correct money maths, DB integrity rules, domain tests, simple audit entries. **Scaled down / dropped:** MFA and formal auth hardening, Playwright e2e suite, formal OWASP review, backup-restore drills, NDPA compliance work, multi-user concerns. Phase 6 becomes: smoke checks, Supabase's own backups, export button. Revisit if the app is ever shared or exposed beyond the owner. |
