@@ -32,3 +32,8 @@ Changing one later requires a new entry here (do not edit in place).
 | D21 | A budget period is `open` → `closed`. Closing writes a snapshot; closed periods only change through an explicit, audited `correction`. |
 | D22 | Currency column on every money row; only `NGN` allowed in MVP (CHECK constraint easy to lift). |
 | D23 | Single owner: `users` holds exactly one row, enforced by a unique partial index; no signup route after bootstrap. |
+
+## Auth deferred (owner decision, 2 Dec 2026)
+| # | Decision | Rule |
+|---|---|---|
+| D24 | No sign-in / sign-up for now | The app runs as one built-in owner (`src/server/owner.ts`); no login screens, sessions or MFA. `users` keeps one auto-created row with an unusable password hash. `sessions` and `mfa_secrets` tables stay in the schema, unused. **Compensating control:** Vercel Deployment Protection (Vercel Authentication) must be enabled before real data is entered. Spec §10.1 (secure auth, MFA) is therefore **not met** until auth is added; Phase 6 security review must treat this as a release blocker for public exposure. All data access goes through `getOwner()` so real auth can replace it without changing features. |

@@ -15,7 +15,7 @@ Status: proposed plan for review. Nothing is built yet; repo is empty.
 | Allocation rounding | Largest-remainder method for splits / percentage budgets | Splits must sum exactly to original total |
 | DB | PostgreSQL + Prisma (migrations in git) | Spec §9.1 |
 | Validation | Zod at every API/server-action boundary and import row | Spec §9.1 |
-| Auth | Session auth (httpOnly cookies), argon2id, TOTP MFA, rate-limited login; single owner row | Spec §10.1 |
+| Auth | **Deferred (D24).** Built-in single owner via `getOwner()`; protect with Vercel Deployment Protection. Session auth + TOTP MFA to be added later behind the same function | Spec §10.1 (unmet until added) |
 | Time | Store `timestamptz` (UTC) for recorded-at; `date` for transaction date; all period logic in `Africa/Lagos` (UTC+1, no DST) | Spec §5.3 |
 | Corrections | No hard deletes. Void / reversal / supersede rows + append-only `audit_logs` | Spec §3.5, §9.3 |
 | Derived, not mutated | Balances, limit usage and allowances are computed from ledger rows, never kept in counters | This is what guarantees "an expense hits each limit once" and reproducibility |
