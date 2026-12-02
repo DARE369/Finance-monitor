@@ -1,0 +1,247 @@
+// Phase 1 schema. Later phases add tables via new migrations. See docs/01-schema.md.
+// All money columns are BigInt kobo. No hard deletes on financial tables (void instead).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountType {
+  bank
+  cash
+  savings
+  wallet
+  credit
+  loan
+}
+
+enum AccountClass {
+  asset
+  liability
+}
+
+enum CategoryKind {
+  essential
+  discretionary
+  savings
+  obligation
+}
+
+enum TxType {
+  income
+  expense
+  transfer
+  refund
+  repayment
+  contribution
+  adjustment
+}
+
+enum TxStatus {
+  pending
+  settled
+  reviewed
+}
+
+enum TxSource {
+  manual
+  import
+}
+
+enum Flow {
+  in
+  out
+}
+
+enum SplitComponent {
+  none
+  principal
+  interest
+  fee
+}
+
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  displayName  String   @map("display_name")
+  timezone     String   @default("Africa/Lagos")
+  // Single-owner guard (D23): the unique constant means a second row is impossible.
+  singleton    Boolean  @unique @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  mfa          MfaSecret?
+  settings     Settings?
+  sessions     Session[]
+  accounts     Account[]
+  categories   Category[]
+  merchants    Merchant[]
+  transactions Transaction[]
+
+  @@map("users")
+}
+
+model MfaSecret {
+  userId          String    @id @map("user_id") @db.Uuid
+  secretEncrypted String    @map("secret_encrypted")
+  recoveryHashes  String[]  @map("recovery_codes_hash")
+  enabledAt       DateTime? @map("enabled_at") @db.Timestamptz
+  user            User      @relation(fields: [userId], references: [id])
+
+  @@map("mfa_secrets")
+}
+
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  tokenHash  String   @unique @map("token_hash")
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
+  ipHash     String?  @map("ip_hash")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Settings {
+  userId               String   @id @map("user_id") @db.Uuid
+  theme                String   @default("system")
+  paydayDay            Int?     @map("payday_day")
+  defaultAccountId     String?  @map("default_account_id") @db.Uuid
+  warnThresholds       Int[]    @default([50, 80, 100]) @map("warn_thresholds")
+  strictMode           Boolean  @default(true) @map("strict_mode")
+  onboardingCompletedAt DateTime? @map("onboarding_completed_at") @db.Timestamptz
+  user                 User     @relation(fields: [userId], references: [id])
+
+  @@map("settings")
+}
+
+model Account {
+  id                  String       @id @default(uuid(7)) @db.Uuid
+  userId              String       @map("user_id") @db.Uuid
+  name                String
+  type                AccountType
+  class               AccountClass
+  openingBalanceMinor BigInt       @map("opening_balance_minor")
+  openingBalanceDate  DateTime     @map("opening_balance_date") @db.Date
+  currency            String       @default("NGN") @db.Char(3)
+  isActive            Boolean      @default(true) @map("is_active")
+  isLiquid            Boolean      @default(true) @map("is_liquid")
+  isProtected         Boolean      @default(false) @map("is_protected")
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  user                User         @relation(fields: [userId], references: [id])
+  sourceTxs           Transaction[] @relation("TxAccount")
+  counterpartyTxs     Transaction[] @relation("TxCounterparty")
+
+  @@unique([userId, name])
+  @@map("accounts")
+}
+
+model Category {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  parentId  String?      @map("parent_id") @db.Uuid
+  name      String
+  kind      CategoryKind
+  isActive  Boolean      @default(true) @map("is_active")
+  sortOrder Int          @default(0) @map("sort_order")
+  systemKey String?      @map("system_key")
+  user      User         @relation(fields: [userId], references: [id])
+  parent    Category?    @relation("CategoryTree", fields: [parentId], references: [id])
+  children  Category[]   @relation("CategoryTree")
+  splits    TransactionSplit[]
+
+  @@unique([userId, parentId, name])
+  @@unique([userId, systemKey])
+  @@map("categories")
+}
+
+model Merchant {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  name              String
+  normalisedName    String   @map("normalised_name")
+  defaultCategoryId String?  @map("default_category_id") @db.Uuid
+  user              User     @relation(fields: [userId], references: [id])
+  transactions      Transaction[]
+
+  @@unique([userId, normalisedName])
+  @@map("merchants")
+}
+
+model Transaction {
+  id                    String     @id @default(uuid(7)) @db.Uuid
+  userId                String     @map("user_id") @db.Uuid
+  txnDate               DateTime   @map("txn_date") @db.Date
+  recordedAt            DateTime   @default(now()) @map("recorded_at") @db.Timestamptz
+  type                  TxType
+  status                TxStatus   @default(settled)
+  amountMinor           BigInt     @map("amount_minor")
+  currency              String     @default("NGN") @db.Char(3)
+  accountId             String     @map("account_id") @db.Uuid
+  counterpartyAccountId String?    @map("counterparty_account_id") @db.Uuid
+  direction             Flow?
+  principalMinor        BigInt?    @map("principal_minor")
+  merchantId            String?    @map("merchant_id") @db.Uuid
+  description           String?
+  paymentMethod         String?    @map("payment_method")
+  tags                  String[]
+  notes                 String?
+  refundOfId            String?    @map("refund_of_id") @db.Uuid
+  reversalOfId          String?    @map("reversal_of_id") @db.Uuid
+  isSummary             Boolean    @default(false) @map("is_summary")
+  voidedAt              DateTime?  @map("voided_at") @db.Timestamptz
+  voidReason            String?    @map("void_reason")
+  source                TxSource   @default(manual)
+  user                  User       @relation(fields: [userId], references: [id])
+  account               Account    @relation("TxAccount", fields: [accountId], references: [id])
+  counterparty          Account?   @relation("TxCounterparty", fields: [counterpartyAccountId], references: [id])
+  merchant              Merchant?  @relation(fields: [merchantId], references: [id])
+  refundOf              Transaction? @relation("Refunds", fields: [refundOfId], references: [id])
+  refunds               Transaction[] @relation("Refunds")
+  reversalOf            Transaction? @relation("Reversals", fields: [reversalOfId], references: [id])
+  reversals             Transaction[] @relation("Reversals")
+  splits                TransactionSplit[]
+
+  @@index([accountId, txnDate])
+  @@index([txnDate])
+  @@index([type, txnDate])
+  @@index([merchantId])
+  @@map("transactions")
+}
+
+model TransactionSplit {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  transactionId String         @map("transaction_id") @db.Uuid
+  categoryId    String         @map("category_id") @db.Uuid
+  amountMinor   BigInt         @map("amount_minor")
+  component     SplitComponent @default(none)
+  transaction   Transaction    @relation(fields: [transactionId], references: [id])
+  category      Category       @relation(fields: [categoryId], references: [id])
+
+  @@index([transactionId])
+  @@index([categoryId])
+  @@map("transaction_splits")
+}
+
+model AuditLog {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  at       DateTime @default(now()) @db.Timestamptz
+  actor    String
+  action   String
+  entity   String
+  entityId String?  @map("entity_id")
+  before   Json?
+  after    Json?
+  reason   String?
+
+  @@index([entity, entityId])
+  @@index([at])
+  @@map("audit_logs")
+}

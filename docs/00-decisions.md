@@ -19,7 +19,7 @@ Changing one later requires a new entry here (do not edit in place).
 | D12 | Rollover | Off by default; per-category toggle. |
 | D13 | Theme | Light + dark, follows system, manual toggle in settings. |
 | D14 | Extra tables | `settings`, `sessions`, `mfa_secrets`, `spending_overrides`, `budget_period_snapshots`, `merchant_rules`, `import_mappings`, `forecast_assumptions`, `debt_payment_parts` added to the spec's list. |
-| D15 | Hosting | **Still open.** All Phase 0 design is hosting-agnostic. Needs a decision before Phase 1 week-1 deploy (PostgreSQL ≥15 required). |
+| D15 | Hosting | **Decided 2 Dec 2026:** database on Supabase (PostgreSQL), app on Vercel. Owner provisions the Supabase project and sets env vars (`docs/SETUP.md`); the app connects via Prisma, not Supabase's REST API. |
 | D16 | ₦ glyph | Use fonts that contain U+20A6; verified in UI, charts, CSV/XLSX export. |
 | D17 | Excel parsing | Maintained library (`exceljs`), size/type limits, macros ignored, decompressed-size cap. |
 
