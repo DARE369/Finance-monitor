@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -21,11 +21,10 @@ d("database integrity rules", () => {
   beforeAll(async () => {
     await client.connect();
     await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
-    const sql = readFileSync(
-      fileURLToPath(new URL("../prisma/migrations/20261202000000_init/migration.sql", import.meta.url)),
-      "utf8",
-    );
-    await client.query(sql);
+    const dir = fileURLToPath(new URL("../prisma/migrations/", import.meta.url));
+    for (const name of readdirSync(dir).filter((n) => /^\d{14}_/.test(n)).sort()) {
+      await client.query(readFileSync(`${dir}${name}/migration.sql`, "utf8"));
+    }
     userId = (
       await client.query(`INSERT INTO users (id, email, password_hash, display_name) VALUES (gen_random_uuid(), 'o@x.test', 'h', 'Owner') RETURNING id`)
     ).rows[0].id;
